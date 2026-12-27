@@ -67,6 +67,16 @@ Semantic versioning, per skill, in `metadata.version`:
 
 The repo tag names the set (`v0.1.0`); the frontmatter names the skill. A consumer reads the frontmatter.
 
+## Português
+
+Coleção de *agent skills* para o fluxo de engenharia Python (padrões normativos, scaffold determinístico, gate de verificação, testes com `pytest`/FastHTML/Django e release). Cada diretório em `skills/` traz um `SKILL.md` autocontido, validado em CI por `scripts/validate.py` contra `pack.json`.
+
+As descrições das skills permanecem em inglês para facilitar o acionamento automático por agentes em tarefas técnicas. Para instalar o pacote completo:
+
+```bash
+npx skills add ratopythonista/skills
+```
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
