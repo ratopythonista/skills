@@ -46,7 +46,8 @@ scripts/validate.py        # frontmatter, links, pack consistency; run by CI
 ## Adding a skill
 
 1. `skills/<name>/SKILL.md` — the directory name **is** the skill name; `name:` must match it.
-2. Frontmatter allows only `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`.
+2. Frontmatter allows only `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`,
+   `disable-model-invocation`.
 3. `description:` is one line, plain scalar — no `>-`, no `|`, no `": "` inside it. It is what triggers the
    skill, and the registries parse it line by line.
 4. Bump `metadata.version` and add a `CHANGELOG.md` entry.

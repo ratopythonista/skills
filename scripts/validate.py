@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
-ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools", "disable-model-invocation"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)")
