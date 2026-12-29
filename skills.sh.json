@@ -12,6 +12,7 @@
         "python-testing",
         "python-web",
         "python-release",
+        "python-best-practices",
         "pytest-fasthtml"
       ]
     }
