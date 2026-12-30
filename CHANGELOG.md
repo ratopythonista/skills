@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `two-axis-review` 0.1.1 — tighten `SKILL.md` and `references/axis-prompts.md` per `writing-for-agents`
+  (branch-disclosed routing, positive prompting, deduplicated schema constraints, and stronger
+  completion bounds).
 - `two-axis-review` 0.1.0 — canonical neutral two-axis semantic review skill (`Spec` and `Standards`
   isolated side by side) with single-axis CLI mode and standalone dual-axis mode, `R1..Rn` memory,
   3-layer anti-slop guardrail (Fowler smells capped at `should_fix`/`follow_up`), `factual_audit`
