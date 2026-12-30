@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "kind": "two_axis_review",
+  "task_id": "01JGQX4T8K2V9M3P6W7R1N5B0C",
+  "mode": "initial",
+  "base_sha": "a9503471234567890abcdef1234567890abcdef1",
+  "head_sha": "b17c9021234567890abcdef1234567890abcdef2",
+  "prior_head_sha": null,
+  "patch_id_from": null,
+  "builder_actor_id": "pstack-builder-main",
+  "axes": {
+    "spec": {
+      "axis": "spec",
+      "status": "fail",
+      "actor_id": "review-spec-01",
+      "model": "claude-opus-4-6",
+      "fallback_reason": null,
+      "summary": "AC-2 is incomplete because stale fencing tokens are logged instead of rejected with exit 6.",
+      "findings": [
+        {
+          "id": "R1",
+          "axis": "spec",
+          "severity": "blocking",
+          "category": "spec_incorrect",
+          "rule_ref": "spec:lease-fencing#AC-2",
+          "evidence_ref": "src/tbr/store/leases.py:84",
+          "file": "src/tbr/store/leases.py",
+          "line": 84,
+          "confidence": 96,
+          "title": "Stale fencing token is only warned instead of raising StaleFencingTokenError",
+          "detail": "acquire_or_renew logs a warning when token < current_token and still updates updated_at, violating AC-2."
+        }
+      ]
+    },
+    "standards": {
+      "axis": "standards",
+      "status": "pass",
+      "actor_id": "review-standards-01",
+      "model": "gpt-5.4",
+      "fallback_reason": null,
+      "summary": "No CODING_STANDARDS.md violations; one Fowler smell noted as non-blocking should_fix.",
+      "findings": [
+        {
+          "id": "R2",
+          "axis": "standards",
+          "severity": "should_fix",
+          "category": "fowler_smell",
+          "rule_ref": "fowler:data-clumps",
+          "evidence_ref": "src/tbr/store/leases.py:42",
+          "file": "src/tbr/store/leases.py",
+          "line": 42,
+          "confidence": 82,
+          "title": "Possible Data Clump across lease_id, fencing_token, and expires_at",
+          "detail": "Three parameters travel together across three helpers; consider bundling into a LeaseRecord dataclass later.",
+          "smell_name": "Data Clumps"
+        }
+      ]
+    }
+  },
+  "recheck_resolutions": [],
+  "factual_audit": {
+    "threshold": 70,
+    "code_grounder": {
+      "score": 94,
+      "summary": "Verified all cited lines and symbols exist at b17c902 and match behavior described in R1 and R2.",
+      "checked_refs": [
+        {
+          "ref": "src/tbr/store/leases.py:84",
+          "verified": true,
+          "note": "Line 84 contains logger.warning followed by UPDATE leases without rejecting stale token."
+        },
+        {
+          "ref": "src/tbr/store/leases.py:42",
+          "verified": true,
+          "note": "Helper signature accepts (task_id, lease_id, fencing_token, expires_at)."
+        }
+      ]
+    },
+    "historian": {
+      "score": 90,
+      "summary": "History and ADR-0002 confirm fencing token rejection is normative and no prior waiver exists.",
+      "checked_refs": [
+        {
+          "ref": "docs/adr/0002-fronteira-deterministica-cli-fabrica.md#L44",
+          "verified": true,
+          "note": "ADR-0002 requires rejecting stale fencing tokens."
+        }
+      ]
+    },
+    "min_score": 90,
+    "passed": true
+  },
+  "overall_verdict": "bounce",
+  "blocking_ids": ["R1"],
+  "should_fix_ids": ["R2"],
+  "follow_up_ids": []
+}

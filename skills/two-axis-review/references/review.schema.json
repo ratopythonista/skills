@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ratopythonista/skills/blob/main/skills/two-axis-review/references/review.schema.json",
+  "title": "Consolidated Two-Axis Review (review.json)",
+  "description": "Strict schema for .factory/evidence/<task-id>/review.json keeping Spec and Standards isolated side by side with R1..Rn IDs, 3-layer anti-slop invariants, and factual_audit >= 70.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "task_id",
+    "mode",
+    "base_sha",
+    "head_sha",
+    "prior_head_sha",
+    "patch_id_from",
+    "builder_actor_id",
+    "axes",
+    "recheck_resolutions",
+    "factual_audit",
+    "overall_verdict",
+    "blocking_ids",
+    "should_fix_ids",
+    "follow_up_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "kind": {
+      "const": "two_axis_review"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["initial", "recheck"]
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "prior_head_sha": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "patch_id_from": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "builder_actor_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "axes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spec", "standards"],
+      "properties": {
+        "spec": { "$ref": "#/$defs/spec_axis_report" },
+        "standards": { "$ref": "#/$defs/standards_axis_report" }
+      }
+    },
+    "recheck_resolutions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recheck_resolution"
+      }
+    },
+    "factual_audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["threshold", "code_grounder", "historian", "min_score", "passed"],
+      "properties": {
+        "threshold": { "type": "integer", "const": 70 },
+        "code_grounder": { "$ref": "#/$defs/audit_actor" },
+        "historian": { "$ref": "#/$defs/audit_actor" },
+        "min_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "passed": { "type": "boolean" }
+      }
+    },
+    "overall_verdict": {
+      "type": "string",
+      "enum": ["pass", "bounce", "factual_fail"]
+    },
+    "blocking_ids": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+      "uniqueItems": true
+    },
+    "should_fix_ids": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+      "uniqueItems": true
+    },
+    "follow_up_ids": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "overall_verdict": { "const": "pass" } },
+        "required": ["overall_verdict"]
+      },
+      "then": {
+        "properties": {
+          "blocking_ids": { "maxItems": 0 },
+          "factual_audit": {
+            "properties": {
+              "min_score": { "minimum": 70 },
+              "passed": { "const": true }
+            }
+          },
+          "axes": {
+            "properties": {
+              "spec": { "properties": { "status": { "enum": ["pass", "skipped"] } } },
+              "standards": { "properties": { "status": { "const": "pass" } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "factual_audit": {
+            "properties": { "passed": { "const": false } },
+            "required": ["passed"]
+          }
+        },
+        "required": ["factual_audit"]
+      },
+      "then": {
+        "properties": {
+          "overall_verdict": { "enum": ["bounce", "factual_fail"] }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "checked_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "verified", "note"],
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 },
+        "verified": { "type": "boolean" },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "audit_actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "summary", "checked_refs"],
+      "properties": {
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "summary": { "type": "string", "minLength": 1 },
+        "checked_refs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/checked_ref" }
+        }
+      }
+    },
+    "recheck_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "axis", "resolution", "evidence_ref", "note"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+        "axis": { "type": "string", "enum": ["spec", "standards"] },
+        "resolution": {
+          "type": "string",
+          "enum": ["fixed", "not_fixed", "no_longer_applicable"]
+        },
+        "evidence_ref": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "axis",
+        "severity",
+        "category",
+        "rule_ref",
+        "evidence_ref",
+        "file",
+        "line",
+        "confidence",
+        "title",
+        "detail"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+        "axis": { "type": "string", "enum": ["spec", "standards"] },
+        "severity": {
+          "type": "string",
+          "enum": ["blocking", "should_fix", "follow_up"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "spec_gap",
+            "spec_incorrect",
+            "standards_violation",
+            "observable_bug",
+            "fowler_smell",
+            "over_engineering",
+            "deepening"
+          ]
+        },
+        "rule_ref": { "type": "string" },
+        "evidence_ref": { "type": "string" },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": ["integer", "null"], "minimum": 1 },
+        "confidence": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "title": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string", "minLength": 1 },
+        "smell_name": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "severity": { "const": "blocking" } },
+            "required": ["severity"]
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "enum": ["spec_gap", "spec_incorrect", "standards_violation", "observable_bug"]
+              },
+              "rule_ref": { "type": "string", "minLength": 1 },
+              "evidence_ref": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "category": { "enum": ["fowler_smell", "over_engineering", "deepening"] }
+            },
+            "required": ["category"]
+          },
+          "then": {
+            "properties": {
+              "severity": { "enum": ["should_fix", "follow_up"] }
+            }
+          }
+        }
+      ]
+    },
+    "spec_axis_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axis", "status", "actor_id", "model", "fallback_reason", "summary", "findings"],
+      "properties": {
+        "axis": { "const": "spec" },
+        "status": { "type": "string", "enum": ["pass", "fail", "skipped"] },
+        "actor_id": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "fallback_reason": { "type": ["string", "null"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "findings": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/finding" },
+              {
+                "properties": {
+                  "axis": { "const": "spec" },
+                  "category": {
+                    "enum": ["spec_gap", "spec_incorrect", "observable_bug", "over_engineering"]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "standards_axis_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axis", "status", "actor_id", "model", "fallback_reason", "summary", "findings"],
+      "properties": {
+        "axis": { "const": "standards" },
+        "status": { "type": "string", "enum": ["pass", "fail", "skipped"] },
+        "actor_id": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "fallback_reason": { "type": ["string", "null"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "findings": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/finding" },
+              {
+                "properties": {
+                  "axis": { "const": "standards" },
+                  "category": {
+                    "enum": [
+                      "standards_violation",
+                      "observable_bug",
+                      "fowler_smell",
+                      "over_engineering",
+                      "deepening"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `two-axis-review` 0.1.0 — canonical neutral two-axis semantic review skill (`Spec` and `Standards`
+  isolated side by side) with single-axis CLI mode and standalone dual-axis mode, `R1..Rn` memory,
+  3-layer anti-slop guardrail (Fowler smells capped at `should_fix`/`follow_up`), `factual_audit`
+  (`Code-grounder` + `Historian`, `min_score >= 70`), Focused Re-check (`recheck`), JSON Schema
+  2020-12 contracts (`axis-review.schema.json`, `review.schema.json`), and golden examples.
 - `matt-into-potato` 0.2.0 — evolve the pre-flight station to emit a structured Pre-flight Manifesto
   (YAML/JSON) with scope, DAG dependencies, Overlap Map (`allowed_paths`/`conflict_groups`), integration
   topology (`per-task` | `integration-branch`), TDD public seams, and human gates (`always_human`,

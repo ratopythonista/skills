@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ratopythonista/skills/blob/main/skills/two-axis-review/references/axis-review.schema.json",
+  "title": "Single-Axis Review Envelope",
+  "description": "Strict schema emitted by an isolated single-axis invocation of two-axis-review (Spec or Standards) for deterministic CLI consolidation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "task_id",
+    "axis",
+    "mode",
+    "base_sha",
+    "head_sha",
+    "prior_head_sha",
+    "actor",
+    "status",
+    "summary",
+    "recheck_resolutions",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "kind": {
+      "const": "axis_review"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "axis": {
+      "type": "string",
+      "enum": ["spec", "standards"]
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["initial", "recheck"]
+    },
+    "base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "prior_head_sha": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor_id", "model", "harness", "thinking_level"],
+      "properties": {
+        "actor_id": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "harness": { "type": "string", "minLength": 1 },
+        "thinking_level": { "type": ["string", "null"] }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["pass", "fail", "skipped"]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recheck_resolutions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recheck_resolution"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "axis": { "const": "spec" } },
+        "required": ["axis"]
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "items": {
+              "properties": {
+                "axis": { "const": "spec" },
+                "category": {
+                  "enum": ["spec_gap", "spec_incorrect", "observable_bug", "over_engineering"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "axis": { "const": "standards" } },
+        "required": ["axis"]
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "items": {
+              "properties": {
+                "axis": { "const": "standards" },
+                "category": {
+                  "enum": [
+                    "standards_violation",
+                    "observable_bug",
+                    "fowler_smell",
+                    "over_engineering",
+                    "deepening"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "pass" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "items": {
+              "properties": {
+                "severity": { "enum": ["should_fix", "follow_up"] }
+              }
+            }
+          },
+          "recheck_resolutions": {
+            "items": {
+              "properties": {
+                "resolution": { "enum": ["fixed", "no_longer_applicable"] }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "recheck_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "axis", "resolution", "evidence_ref", "note"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+        "axis": { "type": "string", "enum": ["spec", "standards"] },
+        "resolution": {
+          "type": "string",
+          "enum": ["fixed", "not_fixed", "no_longer_applicable"]
+        },
+        "evidence_ref": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "axis",
+        "severity",
+        "category",
+        "rule_ref",
+        "evidence_ref",
+        "file",
+        "line",
+        "confidence",
+        "title",
+        "detail"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^R[1-9][0-9]*$" },
+        "axis": { "type": "string", "enum": ["spec", "standards"] },
+        "severity": {
+          "type": "string",
+          "enum": ["blocking", "should_fix", "follow_up"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "spec_gap",
+            "spec_incorrect",
+            "standards_violation",
+            "observable_bug",
+            "fowler_smell",
+            "over_engineering",
+            "deepening"
+          ]
+        },
+        "rule_ref": { "type": "string" },
+        "evidence_ref": { "type": "string" },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": ["integer", "null"], "minimum": 1 },
+        "confidence": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "title": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string", "minLength": 1 },
+        "smell_name": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "severity": { "const": "blocking" } },
+            "required": ["severity"]
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "enum": ["spec_gap", "spec_incorrect", "standards_violation", "observable_bug"]
+              },
+              "rule_ref": { "type": "string", "minLength": 1 },
+              "evidence_ref": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "category": { "enum": ["fowler_smell", "over_engineering", "deepening"] }
+            },
+            "required": ["category"]
+          },
+          "then": {
+            "properties": {
+              "severity": { "enum": ["should_fix", "follow_up"] }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
