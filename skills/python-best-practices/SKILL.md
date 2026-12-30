@@ -3,14 +3,14 @@ name: python-best-practices
 description: Python 3.12+ tactical type and modeling practices for writing or editing .py files.
 license: MIT
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 disable-model-invocation: true
 ---
 
 # Python best practices
 
 Apply the **type-system-discipline** and **boundary-discipline** principles first.
-Tooling, layout, naming, coverage, and delivery live in the repo's `CODING_STANDARDS.md` (owned by `python-standards`); this skill covers only Python type modeling, boundaries, and idioms that linters do not enforce.
+Tooling, layout, naming, coverage, delivery, and mechanical lint rules (`PTH`, `DTZ`, `S101`, `BLE`, `B904`, `T20`) live in the repo's `CODING_STANDARDS.md` (owned by `python-standards`); this skill covers only Python type modeling, boundaries, and idioms that linters do not enforce.
 
 | Rule | Summary |
 | :--- | :--- |
@@ -25,9 +25,9 @@ Tooling, layout, naming, coverage, and delivery live in the repo's `CODING_STAND
 | Keyword-only boundaries | Put `*,` before parameters when a function accepts two or more arguments of the same type or boolean flags (`def apply(*, certame_id: ..., caderno_id: ..., dry_run: bool = False)`). |
 | Immutable & covariant params | Accept `Sequence[T]` / `Mapping[K, V]` instead of `list[T]` / `dict[K, V]` when not mutating. Mark constants `Final`, dataclasses `frozen=True, slots=True`, and `TypedDict` keys `ReadOnly` when appropriate. |
 | `Protocol` seams | Define narrow structural `Protocol`s at module seams instead of single-implementation ABCs. |
-| Explicit domain errors | Raise specific domain exceptions with `raise ... from err`, or return a discriminated result union. Keep `assert` for test/internal invariants (stripped under `python -O`), never boundary validation. |
-| Python value traps | Use `pathlib.Path` for paths, `Decimal` or integer minor units for money/rates, timezone-aware UTC `datetime`, and `default_factory` instead of mutable defaults. |
+| Explicit domain errors | Model expected failure paths as specific domain exceptions or discriminated result unions; avoid generic error bags. |
+| Exact numeric types | Use `Decimal` or integer minor units for money, rates, and quantities where binary float rounding breaks invariants. |
 | Real tests | Exercise real SQLite/ORM/filesystem (`tmp_path`) locally. Mock only external boundaries that cannot run in tests. |
-| Structured logging | Use `logging.getLogger(__name__)` with structured context (`extra={...}` IDs) instead of `print()` in shipped code. |
+| Structured logging | Use `logging.getLogger(__name__)` with structured context (`extra={...}` IDs) at domain events. |
 
 Examples: [`references/patterns.md`](references/patterns.md).

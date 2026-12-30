@@ -13,8 +13,10 @@ diff conforms; cite the section anchor when flagging a violation.
   work from a clean checkout, with no `.venv`, no global tool, and no network beyond the locked
   wheels. A local task runner is allowed as a convenience, never as a gate dependency.
 - **ruff owns lint and format.** Config lives in `pyproject.toml`: line length 100, target
-  `py312`, rules `E`, `W`, `F`, `I`, `UP`, `B`, `SIM`, `C4`, `RUF`; ignore `E501`; double quotes.
-  Do not hand-format; run `uv run ruff format` and `uv run ruff check --fix`.
+  `py312`, rules `E`, `W`, `F`, `I`, `UP`, `B`, `SIM`, `C4`, `RUF`, `PTH`, `DTZ`, `S101`, `BLE`,
+  `T20` (`B` includes `B904`; `S101` ignored in `tests/`, `T20` ignored in `scripts/`); ignore
+  `E501`; double quotes. Do not hand-format; run `uv run ruff format` and
+  `uv run ruff check --fix`.
 - **ty owns types.** Config lives in `[tool.ty.environment]`; the check is `uv run ty check src`.
   A type error is a hard violation, not a judgement call.
 - **No unexplained suppression.** A `# noqa` or `# type: ignore` carries a one-line reason on the

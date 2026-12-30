@@ -90,7 +90,7 @@ def check_pack() -> None:
     """The pack is the compatibility source the generator and CI read."""
     path = ROOT / "pack.json"
     if not path.is_file():
-        problems.append(f"{path}: missing; the five skills share one pack manifest")
+        problems.append(f"{path}: missing; the seven skills share one pack manifest")
         return
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -100,8 +100,8 @@ def check_pack() -> None:
     if data.get("format") != 1:
         problems.append(f"{path}: `format` must be 1")
     skills = data.get("skills")
-    if not isinstance(skills, dict) or len(skills) != 6:
-        problems.append(f"{path}: `skills` must list the six pack skills")
+    if not isinstance(skills, dict) or len(skills) != 7:
+        problems.append(f"{path}: `skills` must list the seven pack skills")
         return
     for name, meta in skills.items():
         skill_dir = SKILLS / name

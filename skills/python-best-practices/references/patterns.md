@@ -171,28 +171,16 @@ def load_payload(path: Path) -> object:
         raise PayloadError(f"Failed to read {path}") from exc
 ```
 
-Keep `assert` out of runtime validation (removed by `python -O`).
+Prefer specific domain exceptions or a discriminated result union over generic `ValueError` or boolean success flags.
 
-## Python value traps
+## Exact numeric types
 
 ```python
-from datetime import UTC, datetime
 from decimal import Decimal
-from pathlib import Path
-
-# Paths: Path, not str concatenation
-config_path = Path(__file__).resolve().parent / "config.json"
 
 # Money/rates: Decimal or integer minor units, not float
 rate = Decimal("0.15")
-
-# Timestamps: timezone-aware UTC
-created_at = datetime.now(UTC)
-
-# Mutable defaults: default_factory (or immutable tuple)
-@dataclass(frozen=True, slots=True)
-class Batch:
-    errors: tuple[str, ...] = ()
+amount_cents = 1990
 ```
 
 ## Structured logging

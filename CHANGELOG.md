@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `python-standards` 1.2.0 — add `PTH`, `DTZ`, `S101`, `BLE`, `T20` (with `B904` via `B`) to the
+  normative ruff rule set in `CODING_STANDARDS.md` (`S101` ignored in `tests/`, `T20` ignored in
+  `scripts/`).
+- `python-web` 1.2.0 — align `templates/web/pyproject.toml` ruff `select` and `per-file-ignores` with
+  `python-standards` 1.2.0.
+- `python-best-practices` 0.2.0 — remove mechanical rules now enforced by ruff (`PTH`, `DTZ`, `S101`,
+  `BLE`, `B904`, `T20`), keeping only modeling, typing, and boundary idioms; promoted to `pack.json`
+  as the seventh pack skill.
+- `pack.json` and `scripts/validate.py` — seven pack skills (`python-best-practices` added).
 - `python-release` 0.1.1 — the `secrets` job checks out full history (`fetch-depth: 0`); with the default depth, gitleaks aborts on a PR range it cannot read.
 - `python-release` 0.1.0 — the delivery path: managed `ci.yml` (gate, audit, secrets), `dependabot.yml`
   (weekly `uv` + Actions, grouped patch/minor), `audit.sh` (`uv audit --locked` plus

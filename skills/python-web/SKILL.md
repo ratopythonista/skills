@@ -3,7 +3,7 @@ name: python-web
 description: The Django 6.1 + HTMX + Tailwind + Granian web profile for the pack. Use when building or reviewing a Django web app with HTMX fragments, Tailwind standalone, Granian, and django-types, or when a card's Skills line names python-web.
 license: MIT
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   requires: python-standards>=1.0,<2.0; python-testing>=1.0,<2.0; python-verify>=1.1,<2.0; python-scaffold>=1.1,<2.0
 ---
 

@@ -3,7 +3,7 @@ name: python-standards
 description: The normative Python standards for the pack. Use when writing or reviewing Python code, when a repo needs CODING_STANDARDS.md, when `/code-review` asks which rule a diff violates, or when a card's Skills line names python-standards.
 license: MIT
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # Standards — the normative layer
