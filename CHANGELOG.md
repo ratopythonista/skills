@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `matt-into-potato` 0.2.0 — evolve the pre-flight station to emit a structured Pre-flight Manifesto
+  (YAML/JSON) with scope, DAG dependencies, Overlap Map (`allowed_paths`/`conflict_groups`), integration
+  topology (`per-task` | `integration-branch`), TDD public seams, and human gates (`always_human`,
+  `interrogate`, `hold_for_human_approval`), strictly read-only with zero direct writes to `.factory/`;
+  adds JSON Schema 2020-12 and YAML example in `references/`.
 - `python-standards` 1.2.0 — add `PTH`, `DTZ`, `S101`, `BLE`, `T20` (with `B904` via `B`) to the
   normative ruff rule set in `CODING_STANDARDS.md` (`S101` ignored in `tests/`, `T20` ignored in
   `scripts/`).

@@ -1,89 +1,100 @@
 ---
 name: matt-into-potato
-description: Converte uma ou mais issues/tickets do fluxo Matt em prompt pronto para /poteto-mode, /swarm, autopilot ou grafo de spec (1 PR), auditando drift e sobreposição no repo vivo.
+description: Estação obrigatória de pré-voo que audita specs, tickets e repo vivo (drift, testes, seams e sobreposição) e emite Manifesto de Pré-voo estruturado em YAML/JSON sem gravar em .factory/.
 license: MIT
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 disable-model-invocation: true
 ---
 
 # Matt into Potato
 
-Transforma 1 issue, um lote independente ou um grafo de spec (saída de `grill-with-docs`/`to-tickets`) em um prompt proporcional e pronto para colar no P Stack, **sem** editar o repo alvo e **sem** ativar o modo de execução.
+Atua como a **Estação de Pré-voo** (segunda trava humana) entre a decomposição de tarefas e a fila de produção autônoma do control plane. Audita specs, tickets e repositório vivo para emitir um **Manifesto de Pré-voo** estruturado em YAML ou JSON, pronto para validação e importação determinística pelo CLI.
 
-Os passos 1 e 2 são o **motor único de auditoria** — valem igual para todos os modos e acontecem antes de qualquer subagente abrir worktree.
+**Fronteira zero-trust (inviolável):**
 
-## 1. Ler as issues e o estado dos bloqueios
+- **Somente leitura no repositório alvo:** nunca edite código do repo, nunca crie worktrees e nunca dispare execução (`git push`, merge ou workers).
+- **Zero escrita em `.factory/`:** nunca grave, crie ou altere arquivos em `.factory/tasks/`, `.factory/specs/`, `.factory/decisions/`, `.factory/evidence/` ou `.factory/config.yaml`, nunca gere ULIDs ou `contract_hash` e nunca mute fila de produção. O CLI do control plane é a única autoridade que valida o manifesto, calcula `contract_hash`, gera ULIDs e materializa `.factory/tasks/<ulid>-<slug>.md`.
+- **DAG imutável pós-aprovação:** após o fechamento do pré-voo e do Gate de Contrato, nenhuma `Task` é criada ou dividida durante o build.
 
-Busque cada issue/ticket informado, seus comentários, `Parent` e cada item em `Blocked by`. Para cada bloqueador, verifique no tracker e no git se fechou e o que entrou no branch base (registre o SHA base).
+Os passos 1 e 2 formam o **motor único de auditoria** e precedem qualquer decisão de topologia ou portão.
 
-Quando houver mais de uma issue, marque:
+## 1. Ler specs, tickets/tasks e estado dos bloqueios
 
-- Arestas de dependência internas (o que bloqueia o quê e qual é a **fronteira** inicial desbloqueada).
-- Tickets com portão humano explícito (`prototype`, `always_human` ou critério que exija aprovação do dono).
+Receba a spec (`.factory/specs/<slug>.md`) e as fatias candidatas (`to-tickets`), ou uma ou mais issues/tickets externos com `Parent` e `Blocked by`.
 
-*Pronto quando:* título, ACs, labels/portões humanos, bloqueadores e estado real na base estiverem registrados para todas as issues.
+Verifique em cada entrada:
 
-## 2. Auditar contra o repo vivo
+- Presença de objetivo, critérios de aceite observáveis (`acceptance_criteria` com prova verificável), invariantes e `non_scope`. Se uma fatia candidata vier sem AC observável, sem não-escopo ou com paths fixos prematuros sem auditoria, sinalize o defeito para correção antes de aprovar.
+- Para cada bloqueador externo, confira no tracker e no `git` se fechou e o que entrou no branch base (registre `base_branch` e o `base_sha` completo de 40 caracteres hex).
+- Arestas internas de dependência (`deps[]` formando DAG acíclico) e a **fronteira inicial desbloqueada** (`initial_frontier`: apenas tasks sem dependências internas pendentes).
+- **Seams públicos para TDD** (`public_seams[]`): assinaturas, contratos ou rotas acordados na spec para impedir que workers autônomos travem perguntando interfaces durante o `building`.
+- Portões humanos (`always_human`, `prototype`, `interrogate: true` / `risk: high` ou aprovação explícita do dono).
 
-Confira no disco do repo alvo:
+*Pronto quando:* escopo, ACs com prova, não-escopo, seams públicos, dependências acíclicas, portões humanos e `base_sha` real estiverem registrados para todas as entradas.
 
-- `git log` recente e SHA base nas áreas afetadas.
-- Caminhos, arquivos e símbolos citados em cada ticket (incluindo cópia congelada vs viva quando houver arquivo movido).
-- Ocorrências irmãs por grep (mesmo padrão, classe ou partial em arquivos omitidos pelo ticket).
-- `CONTEXT.md` e ADRs citados ou vigentes na área.
-- Testes existentes cujos asserts afirmem o comportamento que o ticket contrai ou altera.
-- Pré-requisitos de build/ferramenta ausentes no disco que virem restrição de sincronia (ex.: CSS gerado sem binário local).
+## 2. Auditar contra o repositório vivo
 
-Quando houver mais de uma issue, monte o **mapa de sobreposição**: arquivos/registros centrais compartilhados, migrations no mesmo app vs apps diferentes e fixtures reaproveitáveis.
+Confira no disco do repositório alvo (somente leitura):
 
-Separe cada achado em **fato** (evidência de arquivo/linha/commit) ou **decisão** (escolha do dono ou conflito entre ticket, repo e ADR).
+- `git log` recente e `base_sha` (40 hex) nas áreas afetadas.
+- Caminhos, arquivos e símbolos citados em cada spec/ticket (incluindo cópia congelada vs viva quando houver arquivo movido).
+- Ocorrências irmãs por grep (`sibling_files[]`: mesmo padrão, classe ou partial em arquivos omitidos pelo ticket).
+- `CONTEXT.md`, `CODING_STANDARDS.md`, `.factory/config.yaml` (`packs[]`, `verify_commands`, `always_human`, paths críticos) e ADRs vigentes na área.
+- Testes existentes (`affected_tests[]`) cujos asserts afirmem ou restrinjam o comportamento alterado.
+- Pré-requisitos de build/ferramenta ausentes no disco que virem restrição de sincronia (`build_constraints[]`, ex.: gerador de assets sem binário local).
+
+Monte o **Mapa de Sobreposição** (`overlap_map`):
+
+- Por `Task`: `allowed_paths[]` (globs/caminhos exatos que a barreira `checking` exigirá em runtime) e `forbidden_paths[]` (incluindo `.factory/**` quando a task não altera contrato autorizado).
+- Na onda: `conflict_groups[]` cobrindo arquivos ou registros centrais compartilhados, migrations no mesmo app vs apps distintos, `shared_fixtures[]` e saídas de build compartilhadas. Tarefas paralelas sem dependência entre si cujos `allowed_paths` se intersectam devem compartilhar um `conflict_group` para serialização preventiva pelo agendador.
+
+Separe cada achado em **`fact`** (evidência de arquivo/linha/commit) ou **`decision`** (escolha do dono ou conflito entre ticket, repo vivo e ADR).
 
 *Pronto quando:* todo drift, arquivo irmão omitido, teste afetado, restrição de build e ponto de sobreposição estiver listado com evidência (ou explicitamente zerado).
 
-## 3. Escolher o modo e fechar decisões
+## 3. Fechar topologia, coordenação e portões humanos
 
-Defina o modo pelo pedido do dono e pelo formato do trabalho (pergunte se não estiver explícito em lote/grafo ou quando houver dúvida sobre merge):
+Defina a topologia de integração (`topology`) e o padrão de coordenação (`coordination`):
 
-| Caso | Prefixo do prompt |
-|---|---|
-| 1 issue | `/poteto-mode` |
-| N issues para auditoria, cobertura ou relatório | `/swarm` |
-| N issues independentes, parar em PR verificado | `/poteto-mode autopilot-stack` |
-| N issues independentes, ir até o merge | `/poteto-mode autopilot-full` |
-| Grafo de spec (tickets com bloqueios) → 1 PR único | `/poteto-mode` (com *integration branch* + fronteira + `/interrogate`, pronto para review) |
-
-No caso de **grafo de spec**, se o usuário preferir que o Matt construa o grafo, o mesmo resultado da auditoria (decisões travadas + mapa de sobreposição + portões) alimenta `/implement-spec`, seguido de `/interrogate` e prova live na *integration branch*.
+| Dimensão | Opções | Quando usar |
+|---|---|---|
+| `topology.mode` | `per-task` (default) \| `integration-branch` | `per-task` para 1 PR por task; `integration-branch` quando N tasks de uma spec convergem para 1 PR único com validação em 2 níveis (por task e diff acumulado). |
+| `topology.merge_policy` | `human` (default) \| `auto` | `human` para revisão no `merge_gate`; `auto` só se permitido pela política do repo e fora de `always_human`. |
+| `topology.promotion_mode` | `merge` \| `pr-only` | `merge` em fluxo pessoal; `pr-only` quando há branch protection ou revisão externa. |
+| `coordination.pattern` | `partition` (default) \| `panel` \| `arena` | `partition` para fatias disjuntas em DAG; `panel` para N opiniões cegas (`min_quorum`, `require_diversity`); `arena` (opt-in) com `rubric` pré-declarada. |
 
 Feche as decisões conforme o risco:
 
-- **Limpo** (1 issue, baixo risco, zero drift, modo claro, nenhuma decisão aberta): pule o grill e siga para o prompt **curto**.
-- **Com drift, ambiguidade, lote misto ou grafo:** rode uma rodada curta de `grilling` cobrindo só as decisões do dono (conflito ticket × ADR, arquivo irmão, destino de links estacionados, isolamento de arquivo compartilhado, modo de execução). Cada pergunta traz recomendação e trade-off. Se uma pergunta depender da resposta anterior, faça uma rodada encadeada só para ela.
-- **Lote autônomo ou grafo:** preserve explicitamente todo ticket com portão humano (ex.: `prototype`) como "parar aguardando aprovação, sem fechar nem mergear" e sem bloquear tickets que não dependam dele.
+- **Limpo** (1 task, zero drift, seams/paths/topologia/portões inequívocos): pule o grill e siga direto para o manifesto.
+- **Com drift, ambiguidade, lote misto ou grafo:** rode uma rodada curta de `grilling` cobrindo apenas decisões do dono (conflito ticket × ADR, arquivos irmãos, isolamento de arquivo compartilhado, `per-task` vs `integration-branch`, gatilhos `always_human`/`interrogate`, assinatura de `public_seams`). Cada pergunta traz recomendação e trade-off; se uma depender da outra, encadeie uma nova rodada só para ela. Registre cada escolha fechada em `decisions_locked[]`.
+- **Portões humanos:** preserve explicitamente toda task sensível (`auth_security`, `money_billing`, `schema_migrations`, `secrets_infra`, `gate_self_change`, `prototype` ou `interrogate: true`) com `hold_for_human_approval: true` e justificativa, sem bloquear tasks independentes dela no DAG.
 
-*Pronto quando:* o modo estiver definido, a fronteira e os portões humanos estiverem claros e não restar nenhuma decisão aberta.
+*Pronto quando:* topologia, padrão de coordenação, fronteira inicial, seams públicos e portões humanos estiverem fechados sem decisões abertas.
 
-## 4. Escrever o prompt
+## 4. Emitir o Manifesto de Pré-voo (YAML/JSON)
 
-Entregue o prompt em **um único bloco de código**, começando **sempre** pelo prefixo do modo escolhido na tabela da etapa 3:
+Emita o **Manifesto de Pré-voo** em **YAML** (padrão) ou **JSON** (quando solicitado), aderente ao schema em [`references/preflight-manifest.schema.json`](references/preflight-manifest.schema.json) e ilustrado em [`references/manifest-example.yaml`](references/manifest-example.yaml).
 
-- **Curto (Limpo, 1 issue):** prefixo + ponteiro da issue + 1 frase de **prova** na superfície real.
-- **Completo (demais casos):**
-  - Prefixo do modo + branch/SHA base (no grafo: nome da *integration branch* criada dessa base).
-  - Ponteiro de cada issue (URL/número) e da spec-pai quando houver, mantendo o texto lá em vez de copiá-lo.
-  - **Decisões fixadas** (do grill, da reconciliação com o repo/ADR e da estratégia de isolamento para arquivos compartilhados).
-  - **Restrições e portões:** PR único vs fatiado; em lote independente, uma worktree/branch por issue, nunca stacked; em **grafo de spec**, rodar em paralelo apenas a fronteira desbloqueada, integrar cada ticket verde na *integration branch* antes de abrir a próxima onda e parar em 1 PR pronto para review (sem merge automático); atualizar asserts afetados sem contornar checks; restrições de build/sincronia; trava *"não fechar / não mergear"* para tickets com portão humano.
-  - **Done quando** (checagens pass/fail por issue; no grafo, inclui `/interrogate` na diff acumulada da *integration branch*, achados provados corrigidos e worktrees limpas).
-  - **Prova exigida** (output real do check/testes, status HTTP, screenshots/fluxo na UI, antes/depois, grep zerado, fixture offline; no grafo, prova ponta a ponta da spec e resumo do `/interrogate`).
-  - **Fechamento** (em lote/grafo: trilha `show-me-your-work` + tabela `Issue | PR/Commit | Veredito | Estado | Check | Conflitos/pendências`).
+Respeite a separação de campos no contrato de cada `Task`:
 
-Descreva objetivo, decisões, critério de pronto e prova; deixe o *como* implementar, os comandos internos de build e a escolha de skills para o playbook do P Stack. `poteto-help/references/prompting.md` é a referência canônica de forma.
+- **Campos normativos** (base do `contract_hash` calculado pelo CLI): `objective`, `acceptance_criteria`, `invariants`, `non_scope`, `verify_commands`, `human_gates.always_human_paths` e `deps`.
+- **Campos operacionais de pré-voo:** `slug`, `title`, `public_seams`, `allowed_paths`, `forbidden_paths`, `conflict_groups`, `affected_tests`, `sibling_files`, `requires_code`, `human_gates` (`always_human`, `categories`, `interrogate`, `hold_for_human_approval`, `reason`).
+- **Campos não-normativos** (fora do `contract_hash`): `external_refs` e `notes`.
 
-*Pronto quando:* o bloco começar com o prefixo do modo, puder ser colado direto no P Stack, trouxer prova observável na superfície correta e estiver livre de receita de implementação ou lista de skills.
+Antes de responder, verifique todos os invariantes abaixo:
+
+1. `schema_version` (`"1.0"`), `kind: "preflight_manifest"` e `base_sha` com 40 caracteres hexadecimais.
+2. Nenhum campo pertencente ao CLI/runtime presente (`id` ULID, `contract_hash`, `lease`, `fencing_token`, status transitório de fila).
+3. `deps[]` acíclico referenciando apenas `slug`s existentes em `tasks[]`, com `coordination.initial_frontier` igual exatamente às tasks com `deps: []`.
+4. Toda task com `objective`, `acceptance_criteria` não vazio (com `proof` observável), `non_scope` não vazio, `allowed_paths` não vazio e `verify_commands` explícitos.
+5. Toda interseção de `allowed_paths` entre tasks paralelas sem dependência mútua declarada em `overlap_map.conflict_groups`.
+6. `topology.integration_branch` preenchido quando `topology.mode == "integration-branch"`.
+7. Zero instrução ou comando que grave em `.factory/tasks/`, mute a fila de produção ou dispare execução.
 
 ## Saída
 
-1. Resumo curto do **drift encontrado** (com caminho/linha/commit) e, em lote/grafo, do **mapa de sobreposição e fronteira** — ou `Zero drift encontrado`.
-2. O bloco de código único com o prompt pronto.
+1. Resumo curto do **drift encontrado** (fatos com caminho/linha/commit e decisões travadas) ou `Zero drift encontrado`, destacando a **fronteira inicial** e os **portões humanos**.
+2. Um único bloco de código (`yaml` ou `json`) com o **Manifesto de Pré-voo** completo, pronto para validação e importação determinística pelo CLI do control plane.
 
-Encerre após entregar o prompt.
+Encerre após entregar o manifesto.

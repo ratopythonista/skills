@@ -1,0 +1,173 @@
+schema_version: "1.0"
+kind: preflight_manifest
+generated_at: "2026-12-30T15:00:00Z"
+base_branch: main
+base_sha: "0123456789abcdef0123456789abcdef01234567"
+spec_refs:
+  - .factory/specs/session-timeout.md
+drift_audit:
+  status: reconciled
+  summary: "Reconciliado arquivo irmão de configuração e registro compartilhado de rotas."
+  findings:
+    - kind: fact
+      topic: "Registro compartilhado de rotas"
+      evidence: "src/app/urls.py:12 registra todas as rotas HTTP em um único módulo."
+      resolution: "Declarado conflict_group shared-urls para serializar alterações paralelas."
+    - kind: decision
+      topic: "Estratégia de integração da onda"
+      evidence: "Três fatias pertencem à mesma spec e exigem validação conjunta antes do PR."
+      resolution: "Selecionado modo integration-branch com branch feat/session-timeout."
+topology:
+  mode: integration-branch
+  integration_branch: feat/session-timeout
+  merge_policy: human
+  promotion_mode: pr-only
+coordination:
+  pattern: partition
+  initial_frontier:
+    - auth-session-policy
+    - audit-log-schema
+overlap_map:
+  conflict_groups:
+    - id: shared-urls
+      reason: "Ambas as tasks registram endpoints no roteador central."
+      paths:
+        - src/app/urls.py
+      task_slugs:
+        - auth-session-policy
+        - session-ui-banner
+  shared_fixtures:
+    - tests/conftest.py
+  build_constraints: []
+human_gates:
+  always_human_categories:
+    - auth_security
+    - schema_migrations
+  gated_tasks:
+    - task_slug: auth-session-policy
+      gate_type: always_human
+      reason: "Altera expiração e renovação de sessão autenticada."
+      hold_for_human_approval: true
+decisions_locked:
+  - id: D1
+    topic: "Topologia de entrega"
+    decision: "integration-branch"
+    rationale: "Validar diff acumulado da spec antes de abrir o PR único."
+tasks:
+  - slug: auth-session-policy
+    title: "Enforce idle session timeout"
+    objective: "Expirar sessões ociosas após o TTL configurado e retornar 401."
+    acceptance_criteria:
+      - id: AC1
+        criterion: "Sessão expirada retorna HTTP 401 na próxima requisição autenticada."
+        proof: "pytest tests/test_session_timeout.py::test_expired_session_returns_401"
+    invariants:
+      - "Sessão ativa renova timestamp sem invalidar token CSRF."
+    non_scope:
+      - "Não alterar fluxo de login OAuth."
+    public_seams:
+      - "def is_session_expired(last_seen: datetime, now: datetime, ttl_seconds: int) -> bool"
+    deps: []
+    allowed_paths:
+      - src/app/auth/**
+      - src/app/urls.py
+      - tests/test_session_timeout.py
+    forbidden_paths:
+      - .factory/**
+    conflict_groups:
+      - shared-urls
+    affected_tests:
+      - tests/test_auth.py
+    sibling_files:
+      - src/app/auth/middleware.py
+    verify_commands:
+      - "uv sync --frozen"
+      - "bash scripts/check.sh"
+    requires_code: true
+    human_gates:
+      always_human: true
+      categories:
+        - auth_security
+      always_human_paths:
+        - src/app/auth/middleware.py
+      interrogate: true
+      hold_for_human_approval: true
+      reason: "Categoria always_human auth_security."
+    external_refs:
+      - provider: github
+        id: "101"
+        url: "https://github.com/example/repo/issues/101"
+    notes: "Auditoria inicial sem alterações pendentes na base."
+  - slug: audit-log-schema
+    title: "Add session_expired audit migration"
+    objective: "Registrar evento session_expired em migração compatível."
+    acceptance_criteria:
+      - id: AC1
+        criterion: "Migração aplica e reverte sem perda em banco limpo."
+        proof: "pytest tests/test_audit_migrations.py"
+    invariants:
+      - "Migração aditiva compatível com expand-contract."
+    non_scope:
+      - "Não criar painel de busca de logs."
+    public_seams:
+      - "class AuditEventKind(StrEnum): SESSION_EXPIRED = 'session_expired'"
+    deps: []
+    allowed_paths:
+      - src/app/audit/migrations/**
+      - src/app/audit/models.py
+      - tests/test_audit_migrations.py
+    forbidden_paths:
+      - .factory/**
+    conflict_groups: []
+    affected_tests: []
+    sibling_files: []
+    verify_commands:
+      - "uv sync --frozen"
+      - "bash scripts/check.sh"
+    requires_code: true
+    human_gates:
+      always_human: true
+      categories:
+        - schema_migrations
+      always_human_paths:
+        - src/app/audit/migrations/**
+      interrogate: true
+      hold_for_human_approval: true
+      reason: "Categoria always_human schema_migrations."
+  - slug: session-ui-banner
+    title: "Render expiration warning banner"
+    objective: "Exibir aviso quando a sessão expirar no cliente."
+    acceptance_criteria:
+      - id: AC1
+        criterion: "Banner visível em resposta 401 sem quebrar navegação HTMX."
+        proof: "pytest tests/test_session_banner.py"
+    invariants:
+      - "Nenhuma alteração no middleware de autenticação."
+    non_scope:
+      - "Não implementar modal de reautenticação."
+    public_seams:
+      - "GET /session/status -> 200 | 401 HTML partial"
+    deps:
+      - auth-session-policy
+    allowed_paths:
+      - src/app/ui/**
+      - src/app/urls.py
+      - tests/test_session_banner.py
+    forbidden_paths:
+      - .factory/**
+      - src/app/auth/**
+    conflict_groups:
+      - shared-urls
+    affected_tests: []
+    sibling_files: []
+    verify_commands:
+      - "uv sync --frozen"
+      - "bash scripts/check.sh"
+    requires_code: true
+    human_gates:
+      always_human: false
+      categories: []
+      always_human_paths: []
+      interrogate: false
+      hold_for_human_approval: false
+      reason: null
