@@ -3,33 +3,33 @@ name: matt-into-potato
 description: Estação obrigatória de pré-voo que audita specs, tickets e repo vivo (drift, testes, seams e sobreposição) e emite Manifesto de Pré-voo estruturado em YAML/JSON sem gravar em .factory/.
 license: MIT
 metadata:
-  version: 0.2.0
+  version: 0.3.0
 disable-model-invocation: true
 ---
 
 # Matt into Potato
 
-Atua como a **Estação de Pré-voo** (segunda trava humana) entre a decomposição de tarefas e a fila de produção autônoma do control plane. Audita specs, tickets e repositório vivo para emitir um **Manifesto de Pré-voo** estruturado em YAML ou JSON, pronto para validação e importação determinística pelo CLI.
+Atua como a **Estação de Pré-voo** entre a decomposição de tarefas e a fila de produção autônoma do control plane. Audita specs e o repositório vivo para emitir um **Manifesto de Pré-voo** estruturado em JSON estrito (ou YAML apenas quando solicitado), pronto para validação e importação determinística pelo CLI. O modo `factory` é não-interativo, não consulta tracker e nunca pede respostas ao usuário: qualquer pendência vira `drift_audit.status: needs_human`.
 
 **Fronteira zero-trust (inviolável):**
 
 - **Somente leitura no repositório alvo:** nunca edite código do repo, nunca crie worktrees e nunca dispare execução (`git push`, merge ou workers).
-- **Zero escrita em `.factory/`:** nunca grave, crie ou altere arquivos em `.factory/tasks/`, `.factory/specs/`, `.factory/decisions/`, `.factory/evidence/` ou `.factory/config.yaml`, nunca gere ULIDs ou `contract_hash` e nunca mute fila de produção. O CLI do control plane é a única autoridade que valida o manifesto, calcula `contract_hash`, gera ULIDs e materializa `.factory/tasks/<ulid>-<slug>.md`.
+- **Zero escrita em `.factory/`:** nunca grave, crie ou altere arquivos em `.factory/tasks/`, `.factory/specs/`, `.factory/decisions/` ou `.factory/config.yaml`, nunca gere ULIDs ou `contract_hash` e nunca mute fila de produção. O CLI do control plane é a única autoridade que valida o manifesto, calcula `contract_hash`, gera ULIDs e materializa `.factory/tasks/<ulid>-<slug>.md`.
 - **DAG imutável pós-aprovação:** após o fechamento do pré-voo e do Gate de Contrato, nenhuma `Task` é criada ou dividida durante o build.
 
 Os passos 1 e 2 formam o **motor único de auditoria** e precedem qualquer decisão de topologia ou portão.
 
 ## 1. Ler specs, tickets/tasks e estado dos bloqueios
 
-Receba a spec (`.factory/specs/<slug>.md`) e as fatias candidatas (`to-tickets`), ou uma ou mais issues/tickets externos com `Parent` e `Blocked by`.
+Receba a spec e as fatias candidatas (`to-tickets`) já fornecidas pelo chamador. No modo `factory`, referências externas são apenas metadados: não consulte tracker, não faça perguntas interativas e não trate a ausência de uma issue como bloqueio técnico.
 
 Verifique em cada entrada:
 
 - Presença de objetivo, critérios de aceite observáveis (`acceptance_criteria` com prova verificável), invariantes e `non_scope`. Se uma fatia candidata vier sem AC observável, sem não-escopo ou com paths fixos prematuros sem auditoria, sinalize o defeito para correção antes de aprovar.
-- Para cada bloqueador externo, confira no tracker e no `git` se fechou e o que entrou no branch base (registre `base_branch` e o `base_sha` completo de 40 caracteres hex).
+- Para cada bloqueador externo declarado, use somente a evidência presente na entrada e no `git` local; registre `base_branch` e o `base_sha` completo de 40 caracteres hex. Uma dependência não comprovada é pendência bloqueante, não uma pergunta.
 - Arestas internas de dependência (`deps[]` formando DAG acíclico) e a **fronteira inicial desbloqueada** (`initial_frontier`: apenas tasks sem dependências internas pendentes).
 - **Seams públicos para TDD** (`public_seams[]`): assinaturas, contratos ou rotas acordados na spec para impedir que workers autônomos travem perguntando interfaces durante o `building`.
-- Portões humanos (`always_human`, `prototype`, `interrogate: true` / `risk: high` ou aprovação explícita do dono).
+- Portões humanos (`always_human`, `prototype`, `interrogate: true`, `risk: high` ou aprovação explícita do dono). `risk` fica dentro de `human_gates` e é obrigatório em cada task.
 
 *Pronto quando:* escopo, ACs com prova, não-escopo, seams públicos, dependências acíclicas, portões humanos e `base_sha` real estiverem registrados para todas as entradas.
 
@@ -62,23 +62,23 @@ Defina a topologia de integração (`topology`) e o padrão de coordenação (`c
 | `topology.mode` | `per-task` (default) \| `integration-branch` | `per-task` para 1 PR por task; `integration-branch` quando N tasks de uma spec convergem para 1 PR único com validação em 2 níveis (por task e diff acumulado). |
 | `topology.merge_policy` | `human` (default) \| `auto` | `human` para revisão no `merge_gate`; `auto` só se permitido pela política do repo e fora de `always_human`. |
 | `topology.promotion_mode` | `merge` \| `pr-only` | `merge` em fluxo pessoal; `pr-only` quando há branch protection ou revisão externa. |
-| `coordination.pattern` | `partition` (default) \| `panel` \| `arena` | `partition` para fatias disjuntas em DAG; `panel` para N opiniões cegas (`min_quorum`, `require_diversity`); `arena` (opt-in) com `rubric` pré-declarada. |
+| `coordination.pattern` | `partition` (default) \| `panel` | `partition` para fatias disjuntas em DAG; `panel` para N opiniões cegas (`min_quorum`, `require_diversity`). O fluxo autônomo não possui coordenação competitiva. |
 
 Feche as decisões conforme o risco:
 
 - **Limpo** (1 task, zero drift, seams/paths/topologia/portões inequívocos): pule o grill e siga direto para o manifesto.
-- **Com drift, ambiguidade, lote misto ou grafo:** rode uma rodada curta de `grilling` cobrindo apenas decisões do dono (conflito ticket × ADR, arquivos irmãos, isolamento de arquivo compartilhado, `per-task` vs `integration-branch`, gatilhos `always_human`/`interrogate`, assinatura de `public_seams`). Cada pergunta traz recomendação e trade-off; se uma depender da outra, encadeie uma nova rodada só para ela. Registre cada escolha fechada em `decisions_locked[]`.
+- **Com drift, ambiguidade, lote misto ou grafo:** no modo interativo, rode uma rodada curta de `grilling`; no modo `factory`, registre a pendência e pare em `needs_human`. Registre escolhas fechadas em `decisions_locked[]`; nunca invente uma decisão para liberar a fila.
 - **Portões humanos:** preserve explicitamente toda task sensível (`auth_security`, `money_billing`, `schema_migrations`, `secrets_infra`, `gate_self_change`, `prototype` ou `interrogate: true`) com `hold_for_human_approval: true` e justificativa, sem bloquear tasks independentes dela no DAG.
 
 *Pronto quando:* topologia, padrão de coordenação, fronteira inicial, seams públicos e portões humanos estiverem fechados sem decisões abertas.
 
 ## 4. Emitir o Manifesto de Pré-voo (YAML/JSON)
 
-Emita o **Manifesto de Pré-voo** em **YAML** (padrão) ou **JSON** (quando solicitado), aderente ao schema em [`references/preflight-manifest.schema.json`](references/preflight-manifest.schema.json) e ilustrado em [`references/manifest-example.yaml`](references/manifest-example.yaml).
+Emita o **Manifesto de Pré-voo** em **JSON estrito** no modo `factory` (YAML somente quando solicitado), aderente ao schema em [`references/preflight-manifest.schema.json`](references/preflight-manifest.schema.json) e ilustrado em [`references/manifest-example.yaml`](references/manifest-example.yaml).
 
 Respeite a separação de campos no contrato de cada `Task`:
 
-- **Campos normativos** (base do `contract_hash` calculado pelo CLI): `objective`, `acceptance_criteria`, `invariants`, `non_scope`, `verify_commands`, `human_gates.always_human_paths` e `deps`.
+- **Projeção canônica RFC 8785** (base do `contract_hash` calculado pelo CLI): `project_id`, `task_id`, `spec_digest`, `objective`, `acceptance_criteria` (incluindo `proof`), `decisions_locked`, `invariants`, `non_scope`, `verify_commands`, `allowed_paths`, `forbidden_paths`, `conflict_groups`, `public_seams`, `human_gates` (incluindo `always_human`, `interrogate` e `risk`), `deps`, `topology`, `effective_policy_version`, `dag_revision` e `base_sha`. A ordenação, defaults e representação de conjuntos/comandos são únicas; não crie uma projeção paralela.
 - **Campos operacionais de pré-voo:** `slug`, `title`, `public_seams`, `allowed_paths`, `forbidden_paths`, `conflict_groups`, `affected_tests`, `sibling_files`, `requires_code`, `human_gates` (`always_human`, `categories`, `interrogate`, `hold_for_human_approval`, `reason`).
 - **Campos não-normativos** (fora do `contract_hash`): `external_refs` e `notes`.
 
@@ -90,7 +90,8 @@ Antes de responder, verifique todos os invariantes abaixo:
 4. Toda task com `objective`, `acceptance_criteria` não vazio (com `proof` observável), `non_scope` não vazio, `allowed_paths` não vazio e `verify_commands` explícitos.
 5. Toda interseção de `allowed_paths` entre tasks paralelas sem dependência mútua declarada em `overlap_map.conflict_groups`.
 6. `topology.integration_branch` preenchido quando `topology.mode == "integration-branch"`.
-7. Zero instrução ou comando que grave em `.factory/tasks/`, mute a fila de produção ou dispare execução.
+7. `drift_audit.status: needs_human` quando houver pendência, ambiguidade ou evidência insuficiente; o modo `factory` não pergunta nem prossegue.
+8. Zero instrução ou comando que grave em `.factory/tasks/`, mute a fila de produção ou dispare execução.
 
 ## Saída
 

@@ -4,7 +4,7 @@ Branch-specific briefs for [`SKILL.md`](../SKILL.md). Keep `Spec` and `Standards
 
 ## 1. Spec Axis Brief
 
-Provide: `base_sha`, `head_sha`, `git diff <base_sha>...<head_sha>`, `git log <base_sha>..<head_sha> --oneline`, and the full spec / ACs / task contract (or `"none"` -> return `status: "skipped"`).
+Provide: `base_sha`, `head_sha`, `git diff <base_sha>...<head_sha>`, `git log <base_sha>..<head_sha> --oneline`, and the full spec / ACs / task contract. A missing spec is a contract failure; never return `status: "skipped"` for a mandatory axis.
 
 > Review whether the diff at `<head_sha>` faithfully implements every AC and requirement in the spec.
 > Read the ACs and raw diff first to form independent hypotheses before reading any builder summary.
@@ -46,12 +46,18 @@ Each smell is capped at `should_fix` or `follow_up`:
 
 ## 3. Factual Grounding Audit Briefs (`Code-grounder` & `Historian`)
 
-Run both in parallel against `<head_sha>` and the collected findings:
+Run both in parallel against `<head_sha>` and the collected findings. For every blocking finding emit at least one typed `factual_proof`:
+
+- `proof_kind: "head_citation"` — a file/symbol citation verified at `head_sha`.
+- `proof_kind: "deletion_against_base"` — an unjustified deletion verified by comparing the cited path at `base_sha` and `head_sha`.
+- `proof_kind: "behavioral_reproduction"` — a reproducible test/command receipt tied to the observed behavior.
+
+The proof records `rule_ref`, `evidence_ref`, the relevant SHA(s), and a concise verification note. Invalid or missing proofs invalidate the envelope; do not replace them with a score.
 
 - **Code-grounder brief:**
-  > Verify every `file:line`, symbol, and test/command citation in the diff and findings at `<head_sha>`. Confirm each citation exists and supports the stated claim. Score factual accuracy `0..100` (independent of style taste or over-engineering) and return `score`, `summary`, and `checked_refs[]` (`ref`, `verified`, `note`).
+  > Verify every `file:line`, symbol, and test/command citation in the diff and findings at `<head_sha>`. Confirm each citation exists and supports the stated claim. Return typed `factual_proofs[]`; use `head_citation`, `deletion_against_base`, or `behavioral_reproduction` as appropriate.
 - **Historian brief:**
-  > Run `git blame` and inspect recent commits and ADRs on modified lines up to `<head_sha>`. Check for silent regressions, reverted fixes, or contradicted decisions. Score factual accuracy `0..100` (independent of style taste or over-engineering) and return `score`, `summary`, and `checked_refs[]`.
+  > Run `git blame` and inspect recent commits and ADRs on modified lines up to `<head_sha>`. Check for silent regressions, reverted fixes, or contradicted decisions, and return typed factual proofs for each blocking claim.
 
 ## 4. Focused Re-check Brief (`recheck` mode)
 
@@ -63,3 +69,7 @@ Provide: `prior_head_sha`, current `head_sha`, incremental diff `git diff <prior
 > - `not_fixed`: violation persists in live code (verify in code rather than builder replies);
 > - `no_longer_applicable`: target code or AC was removed.
 > Keep original `R<k>` IDs unchanged. Append `R<max+1>...` only if the fix diff itself introduces a new spec/standard break or observable bug.
+
+## 5. Post-rebase integration brief
+
+Provide `old_base`, `new_base`, `head_sha`, the exact range `old_base..new_base`, and `prior_blocking[]` (which may be empty). Run checking and both mandatory axes over the new base pair even when there were no prior blockers. Preserve `head_sha` as the final candidate SHA and emit fresh typed proofs for the final tree; a clean patch-id is memory only and never substitutes for proof.

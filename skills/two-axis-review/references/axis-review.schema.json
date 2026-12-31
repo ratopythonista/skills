@@ -18,6 +18,7 @@
     "status",
     "summary",
     "recheck_resolutions",
+    "factual_proofs",
     "findings"
   ],
   "properties": {
@@ -38,7 +39,7 @@
     },
     "mode": {
       "type": "string",
-      "enum": ["initial", "recheck"]
+      "enum": ["initial", "recheck", "rebase"]
     },
     "base_sha": {
       "type": "string",
@@ -51,6 +52,18 @@
     "prior_head_sha": {
       "type": ["string", "null"],
       "pattern": "^[0-9a-f]{40}$"
+    },
+    "old_base": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "new_base": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "integration_range": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}\\.\\.[0-9a-f]{40}$"
     },
     "actor": {
       "type": "object",
@@ -65,7 +78,7 @@
     },
     "status": {
       "type": "string",
-      "enum": ["pass", "fail", "skipped"]
+      "enum": ["pass", "fail"]
     },
     "summary": {
       "type": "string",
@@ -77,6 +90,10 @@
         "$ref": "#/$defs/recheck_resolution"
       }
     },
+    "factual_proofs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/factual_proof" }
+    },
     "findings": {
       "type": "array",
       "items": {
@@ -85,6 +102,10 @@
     }
   },
   "allOf": [
+    {
+      "if": { "properties": { "mode": { "const": "rebase" } }, "required": ["mode"] },
+      "then": { "required": ["old_base", "new_base", "integration_range"] }
+    },
     {
       "if": {
         "properties": { "axis": { "const": "spec" } },
@@ -157,6 +178,33 @@
     }
   ],
   "$defs": {
+    "factual_proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proof_kind", "rule_ref", "evidence_ref", "head_sha", "base_sha", "receipt_ref", "note"],
+      "properties": {
+        "proof_kind": {
+          "type": "string",
+          "enum": ["head_citation", "deletion_against_base", "behavioral_reproduction"]
+        },
+        "rule_ref": { "type": "string", "minLength": 1 },
+        "evidence_ref": { "type": "string", "minLength": 1 },
+        "head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "base_sha": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$" },
+        "receipt_ref": { "type": ["string", "null"], "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "proof_kind": { "const": "deletion_against_base" } }, "required": ["proof_kind"] },
+          "then": { "properties": { "base_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" } } }
+        },
+        {
+          "if": { "properties": { "proof_kind": { "const": "behavioral_reproduction" } }, "required": ["proof_kind"] },
+          "then": { "properties": { "receipt_ref": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    },
     "recheck_resolution": {
       "type": "object",
       "additionalProperties": false,

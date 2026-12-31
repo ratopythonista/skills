@@ -43,6 +43,7 @@ human_gates:
   always_human_categories:
     - auth_security
     - schema_migrations
+  sensitive_task_count: 2
   gated_tasks:
     - task_slug: auth-session-policy
       gate_type: always_human
@@ -81,7 +82,7 @@ tasks:
     sibling_files:
       - src/app/auth/middleware.py
     verify_commands:
-      - "uv sync --frozen"
+      - "uv sync --locked"
       - "bash scripts/check.sh"
     requires_code: true
     human_gates:
@@ -92,6 +93,7 @@ tasks:
         - src/app/auth/middleware.py
       interrogate: true
       hold_for_human_approval: true
+      risk: high
       reason: "Categoria always_human auth_security."
     external_refs:
       - provider: github
@@ -122,7 +124,7 @@ tasks:
     affected_tests: []
     sibling_files: []
     verify_commands:
-      - "uv sync --frozen"
+      - "uv sync --locked"
       - "bash scripts/check.sh"
     requires_code: true
     human_gates:
@@ -133,6 +135,7 @@ tasks:
         - src/app/audit/migrations/**
       interrogate: true
       hold_for_human_approval: true
+      risk: high
       reason: "Categoria always_human schema_migrations."
   - slug: session-ui-banner
     title: "Render expiration warning banner"
@@ -161,7 +164,7 @@ tasks:
     affected_tests: []
     sibling_files: []
     verify_commands:
-      - "uv sync --frozen"
+      - "uv sync --locked"
       - "bash scripts/check.sh"
     requires_code: true
     human_gates:
@@ -170,4 +173,5 @@ tasks:
       always_human_paths: []
       interrogate: false
       hold_for_human_approval: false
+      risk: low
       reason: null

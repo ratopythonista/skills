@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `two-axis-review` 0.2.0 — remove score subjetivo, eixo obrigatório `skipped` e referências a artefatos de evidência; adiciona prova factual tipada para citação no `head_sha`, deleção contra `base_sha`, reprodução comportamental e integração pós-rebase.
+- `matt-into-potato` 0.3.0 — adiciona modo fábrica JSON estrito sem tracker/perguntas, `needs_human`, `risk` nos portões, projeção RFC 8785 completa e remove coordenação competitiva.
 - `two-axis-review` 0.1.1 — tighten `SKILL.md` and `references/axis-prompts.md` per `writing-for-agents`
   (branch-disclosed routing, positive prompting, deduplicated schema constraints, and stronger
   completion bounds).

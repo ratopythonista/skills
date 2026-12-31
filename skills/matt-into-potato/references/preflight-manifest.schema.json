@@ -55,7 +55,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "enum": ["clean", "reconciled"]
+          "enum": ["clean", "reconciled", "needs_human"]
         },
         "summary": {
           "type": "string",
@@ -133,7 +133,7 @@
       "properties": {
         "pattern": {
           "type": "string",
-          "enum": ["partition", "panel", "arena"]
+          "enum": ["partition", "panel"]
         },
         "initial_frontier": {
           "type": "array",
@@ -153,21 +153,6 @@
             },
             "require_diversity": {
               "type": "boolean"
-            }
-          }
-        },
-        "arena_policy": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["rubric", "selection_rule"],
-          "properties": {
-            "rubric": {
-              "type": "string",
-              "minLength": 1
-            },
-            "selection_rule": {
-              "type": "string",
-              "enum": ["first-pass", "best-of", "pick-and-graft"]
             }
           }
         }
@@ -229,7 +214,7 @@
     "human_gates": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["always_human_categories", "gated_tasks"],
+      "required": ["always_human_categories", "sensitive_task_count", "gated_tasks"],
       "properties": {
         "always_human_categories": {
           "type": "array",
@@ -237,6 +222,10 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "sensitive_task_count": {
+          "type": "integer",
+          "minimum": 0
         },
         "gated_tasks": {
           "type": "array",
@@ -432,6 +421,7 @@
               "always_human_paths",
               "interrogate",
               "hold_for_human_approval",
+              "risk",
               "reason"
             ],
             "properties": {
@@ -457,6 +447,10 @@
               },
               "hold_for_human_approval": {
                 "type": "boolean"
+              },
+              "risk": {
+                "type": "string",
+                "enum": ["low", "medium", "high"]
               },
               "reason": {
                 "type": ["string", "null"]

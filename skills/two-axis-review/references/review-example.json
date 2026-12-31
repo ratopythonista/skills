@@ -59,35 +59,26 @@
   },
   "recheck_resolutions": [],
   "factual_audit": {
-    "threshold": 70,
-    "code_grounder": {
-      "score": 94,
-      "summary": "Verified all cited lines and symbols exist at b17c902 and match behavior described in R1 and R2.",
-      "checked_refs": [
-        {
-          "ref": "src/tbr/store/leases.py:84",
-          "verified": true,
-          "note": "Line 84 contains logger.warning followed by UPDATE leases without rejecting stale token."
-        },
-        {
-          "ref": "src/tbr/store/leases.py:42",
-          "verified": true,
-          "note": "Helper signature accepts (task_id, lease_id, fencing_token, expires_at)."
-        }
-      ]
-    },
-    "historian": {
-      "score": 90,
-      "summary": "History and ADR-0002 confirm fencing token rejection is normative and no prior waiver exists.",
-      "checked_refs": [
-        {
-          "ref": "docs/adr/0002-fronteira-deterministica-cli-fabrica.md#L44",
-          "verified": true,
-          "note": "ADR-0002 requires rejecting stale fencing tokens."
-        }
-      ]
-    },
-    "min_score": 90,
+    "proofs": [
+      {
+        "proof_kind": "head_citation",
+        "rule_ref": "spec:lease-fencing#AC-2",
+        "evidence_ref": "src/tbr/store/leases.py:84",
+        "head_sha": "b17c9021234567890abcdef1234567890abcdef2",
+        "base_sha": null,
+        "receipt_ref": null,
+        "note": "The cited line logs a stale token and still updates the lease."
+      },
+      {
+        "proof_kind": "behavioral_reproduction",
+        "rule_ref": "spec:lease-fencing#AC-2",
+        "evidence_ref": "tests/test_leases.py::test_stale_fencing_token_rejected",
+        "head_sha": "b17c9021234567890abcdef1234567890abcdef2",
+        "base_sha": null,
+        "receipt_ref": "pytest tests/test_leases.py::test_stale_fencing_token_rejected",
+        "note": "The reproduction receipt demonstrates the stale-token behavior."
+      }
+    ],
     "passed": true
   },
   "overall_verdict": "bounce",

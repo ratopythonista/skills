@@ -27,9 +27,9 @@
 
 ## Factual Audit
 
-- **Passed:** `true` (`min_score = 90`, threshold `70`)
-- **Code-grounder (`94/100`):** Verified all cited lines and symbols exist at `b17c902` and match behavior described in `R1` and `R2`.
-- **Historian (`90/100`):** History and `ADR-0002` confirm fencing token rejection is normative and no prior waiver exists.
+- **Passed:** `true` (typed proofs verified)
+- **Head citation:** `src/tbr/store/leases.py:84` verified at `head_sha`.
+- **Behavioral reproduction:** `pytest tests/test_leases.py::test_stale_fencing_token_rejected` is linked as the receipt.
 
 ## Overall Verdict
 
